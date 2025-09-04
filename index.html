@@ -1,0 +1,2032 @@
+<html lang="zh-CN"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>水电燃气费用计算器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    
+    <!-- 配置Tailwind自定义颜色 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3B82F6',
+                        water: '#0EA5E9',
+                        electricity: '#F59E0B',
+                        gas: '#EF4444',
+                        tier1: '#10B981',
+                        tier2: '#F59E0B',
+                        tier3: '#EF4444',
+                        neutral: '#F3F4F6'
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .utility-card {
+                @apply bg-white rounded-xl p-4 shadow-sm transition-all duration-300 hover:shadow-md mb-4 overflow-hidden;
+            }
+            .utility-header {
+                @apply flex items-center justify-between cursor-pointer mb-3 hover:bg-gray-50 rounded-lg p-1 transition-colors;
+            }
+            .utility-content {
+                @apply transition-all duration-300 ease-in-out overflow-hidden;
+            }
+            .utility-content-collapsed {
+                @apply max-h-0 opacity-0 mb-0;
+            }
+            .utility-content-expanded {
+                @apply max-h-[2000px] opacity-100;
+            }
+            .sub-section {
+                @apply p-3 bg-gray-50 rounded-lg mb-3;
+            }
+            .tier-option {
+                @apply px-2 py-1 rounded-full cursor-pointer transition-all duration-200 text-center;
+            }
+            .tier-option-active {
+                @apply font-medium text-white;
+            }
+            .calculate-btn {
+                @apply w-full bg-primary hover:bg-primary/90 text-white py-3 rounded-xl transition-all duration-300 font-semibold flex items-center justify-center gap-2;
+            }
+            .collapse-icon {
+                @apply transition-transform duration-300;
+            }
+            .rotate-icon {
+                @apply transform rotate-180;
+            }
+            .icon-container {
+                @apply w-10 h-10 rounded-full flex items-center justify-center mr-3 flex-shrink-0;
+            }
+            .field-error {
+                @apply border-red-500 focus:ring-red-200 focus:border-red-500;
+            }
+            .error-tooltip {
+                @apply absolute -top-7 left-0 bg-red-500 text-white text-xs px-2 py-1 rounded whitespace-nowrap z-20 opacity-0 invisible transition-all duration-200 pointer-events-none;
+            }
+            .error-tooltip-visible {
+                @apply opacity-100 visible pointer-events-auto;
+            }
+            /* 提示样式 - 浮动在页面上方中央 */
+            .toast {
+                @apply fixed top-4 left-1/2 transform -translate-x-1/2 px-4 py-3 rounded-lg text-sm z-50 opacity-0 transition-all duration-300 pointer-events-none shadow-lg;
+                min-width: 200px;
+                max-width: 80%;
+                text-align: center;
+            }
+            .toast-success {
+                @apply bg-green-500 text-white;
+            }
+            .toast-error {
+                @apply bg-red-500 text-white;
+            }
+            .toast-show {
+                @apply opacity-100 pointer-events-auto;
+                animation: slideDown 0.3s ease-out forwards;
+            }
+            @keyframes slideDown {
+                from {
+                    transform: translate(-50%, -20px);
+                    opacity: 0;
+                }
+                to {
+                    transform: translate(-50%, 0);
+                    opacity: 1;
+                }
+            }
+            /* 页面切换相关样式 */
+            .page {
+                @apply absolute inset-0 overflow-y-auto transition-opacity duration-300;
+            }
+            .page-hidden {
+                @apply opacity-0 pointer-events-none;
+            }
+            .nav-active {
+                @apply text-primary font-medium;
+            }
+            .setting-item {
+                @apply flex items-center justify-between py-3 border-b border-gray-100 last:border-0;
+            }
+            /* 历史记录样式优化 */
+            .history-item-container {
+                @apply relative bg-white rounded-xl shadow-sm mb-3 overflow-hidden transition-all duration-300 hover:shadow-md hover:border-primary/20;
+            }
+            .history-header {
+                @apply p-3 cursor-pointer flex items-center justify-between w-full;
+            }
+            .history-header-content {
+                @apply flex-1 mr-3;
+            }
+            .history-address {
+                @apply text-gray-800 font-semibold text-base mb-0.5 truncate;
+            }
+            .history-meta {
+                @apply flex flex-col gap-y-0.5 text-xs text-gray-500;
+            }
+            .history-meta-item {
+                @apply flex items-center;
+            }
+            .history-status {
+                @apply px-2.5 py-0.5 bg-primary/10 text-primary text-xs font-medium rounded-full;
+            }
+            .history-toggle {
+                @apply w-7 h-7 rounded-full bg-neutral flex items-center justify-center text-gray-500 transition-colors duration-200 hover:bg-primary/10 hover:text-primary;
+            }
+            .history-details {
+                @apply bg-gray-50 px-3 overflow-hidden transition-all duration-300 ease-in-out;
+            }
+            .history-details-collapsed {
+                @apply max-h-0 px-0;
+            }
+            .history-details-expanded {
+                @apply max-h-[2000px] pb-3;
+            }
+            .detail-section {
+                @apply py-2 border-b border-gray-100 last:border-0;
+            }
+            .detail-row {
+                @apply grid grid-cols-3 gap-1 text-sm py-1;
+            }
+            /* 双列布局样式 */
+            .detail-double-row {
+                @apply grid grid-cols-2 gap-2 text-sm py-1;
+            }
+            .detail-double-col {
+                @apply grid grid-cols-1 gap-1; /* 修改为单列布局 */
+            }
+            .detail-meta {
+                @apply text-xs text-gray-500 mt-1 italic;
+            }
+            .tier-badge {
+                @apply inline-block px-2 py-0.5 rounded-full text-[12px] font-medium flex items-center justify-center;
+            }
+            /* 阶梯徽章颜色区分 */
+            .tier-badge.tier-1 { @apply bg-tier1/20 text-tier1; }
+            .tier-badge.tier-2 { @apply bg-tier2/20 text-tier2; }
+            .tier-badge.tier-3 { @apply bg-tier3/20 text-tier3; }
+            .empty-state {
+                @apply bg-gray-50 p-6 rounded-lg text-center text-gray-500 my-6;
+            }
+            .button-group {
+                @apply flex gap-2 mt-2;
+            }
+            .reset-btn {
+                @apply bg-gray-200 hover:bg-gray-300 text-gray-700 py-2 rounded-lg transition-colors duration-200 font-medium;
+            }
+            .save-btn {
+                @apply bg-primary hover:bg-primary/90 text-white py-2 rounded-lg transition-colors duration-200 font-medium;
+            }
+            /* 二级页面相关样式 */
+            .secondary-page {
+                @apply absolute inset-0 overflow-y-auto bg-white transition-opacity duration-300;
+            }
+            .secondary-page-hidden {
+                @apply opacity-0 pointer-events-none;
+            }
+            .page-header {
+                @apply bg-primary text-white shadow-md h-16 flex items-center px-4 fixed top-0 left-0 right-0 z-30;
+            }
+            .page-title {
+                @apply text-xl font-bold mx-auto;
+            }
+            .back-button {
+                @apply absolute left-4 text-white hover:text-gray-100 transition-colors;
+            }
+            .page-content {
+                @apply pt-20 pb-24 px-4;
+            }
+            /* 我的页面设置项卡片样式 */
+            .setting-card {
+                @apply bg-white rounded-xl p-4 shadow-sm transition-all duration-300 hover:shadow-md hover:translate-y-[-2px] mb-3 cursor-pointer flex items-center justify-between;
+            }
+            .setting-card-icon {
+                @apply w-10 h-10 rounded-full flex items-center justify-center mr-3 bg-primary/10 text-primary;
+            }
+            .setting-card-content {
+                @apply flex-1 text-left;
+            }
+            .setting-card-title {
+                @apply font-semibold text-gray-800;
+            }
+            .setting-card-desc {
+                @apply text-sm text-gray-500 mt-0.5;
+            }
+            .setting-card-arrow {
+                @apply text-gray-400;
+            }
+            /* 经纪人信息样式 */
+            .agent-info-card {
+                @apply bg-primary/5 p-3 rounded-lg mb-3;
+            }
+            .agent-info-title {
+                @apply font-medium text-primary mb-2 flex items-center text-sm;
+            }
+            .agent-info-item {
+                @apply flex items-start mb-1.5 last:mb-0;
+            }
+            .agent-info-label {
+                @apply text-gray-500 text-xs w-16 flex-shrink-0;
+            }
+            .agent-info-value {
+                @apply text-sm flex-1;
+            }
+            .agent-slogan {
+                @apply text-xs text-primary italic mt-1.5 border-t border-primary/10 pt-1.5;
+            }
+            /* 经纪人服务提示文字样式 */
+            .agent-service-note {
+                @apply bg-primary/5 p-3 rounded-lg text-sm text-gray-700 border border-primary/10;
+            }
+            /* 隐藏数字输入框的调节按钮 */
+            input[type="number"]::-webkit-inner-spin-button,
+            input[type="number"]::-webkit-outer-spin-button {
+                -webkit-appearance: none;
+                margin: 0;
+            }
+            input[type="number"] {
+                -moz-appearance: textfield;
+            }
+            /* 户号显示样式 */
+            .account-number {
+                @apply text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded ml-2 truncate max-w-[120px];
+            }
+            /* 抄表时间显示样式 */
+            .reading-date {
+                @apply text-xs bg-transparent text-primary px-2 py-0.5 rounded ml-2;
+            }
+            /* 费用总计行样式 */
+            .total-line {
+                @apply flex items-center justify-between flex-wrap gap-1;
+            }
+            /* 总费用摘要样式 */
+            .summary-total {
+                @apply p-3 bg-primary/5 rounded-lg mb-3 flex items-center justify-between;
+            }
+            .summary-total-label {
+                @apply font-semibold text-primary text-lg;
+            }
+            .summary-total-amount {
+                @apply font-bold text-primary text-xl;
+            }
+            /* 读数行样式 - 已缴读数和当前读数各占一半宽度 */
+            .reading-row {
+                @apply flex justify-between mb-1;
+            }
+            .reading-row > div {
+                @apply w-1/2;
+            }
+            .reading-row > div:first-child {
+                @apply pr-2 text-left;
+            }
+            .reading-row > div:last-child {
+                @apply pl-2 text-left; /* 水费和燃气费当前读数靠左显示 */
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen flex flex-col overflow-hidden">
+    <!-- 顶部固定标题栏 -->
+    <header class="bg-primary text-white shadow-md fixed top-0 left-0 right-0 z-30 h-16 flex items-center">
+        <div class="container mx-auto px-4 flex items-center justify-center">
+            <h1 class="text-xl font-bold tracking-wide">水电燃气费用计算器</h1>
+        </div>
+    </header>
+
+    <!-- 消息提示组件 -->
+    <div id="toast" class="toast">操作成功</div>
+
+    <!-- 主内容区域 -->
+    <main class="flex-1 overflow-y-auto pt-20 pb-24 relative">
+        <!-- 结算页面内容区 -->
+        <div id="settlement-page" class="page bg-white">
+            <div class="container mx-auto p-4 py-5">
+                <!-- 合同信息模块 -->
+                <div class="utility-card">
+                    <h3 class="text-lg font-semibold mb-3 flex items-center">
+                        <i class="fa fa-file-text-o text-primary mr-2"></i>基本信息
+                    </h3>
+                    
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-sm text-gray-600 mb-1">本次结算的物业地址 <span class="text-red-500">*</span></label>
+                            <input type="text" id="detail-address" placeholder="请填写详细地址" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50">
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 电费模块 - 默认展开 -->
+                <div class="utility-card" id="electricity-card">
+                    <div class="utility-header" onclick="toggleUtility('electricity')">
+                        <div class="flex items-center">
+                            <div class="icon-container bg-electricity/10">
+                                <i class="fa fa-plug text-electricity text-xl"></i>
+                            </div>
+                            <h3 class="text-lg font-semibold">电费</h3>
+                        </div>
+                        <i class="fa fa-chevron-down collapse-icon rotate-icon" id="electricity-icon"></i>
+                    </div>
+                    
+                    <div class="utility-content utility-content-expanded" id="electricity-content">
+                        <!-- 户号输入框 -->
+                        <div class="mb-3">
+                            <label class="block text-sm text-gray-600 mb-1">户号 <span class="text-red-500">*</span></label>
+                            <input type="text" id="electricity-account" placeholder="电费户号" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-electricity/50">
+                        </div>
+                        
+                        <!-- 抄表时间与阶梯选择组合区域 -->
+                        <div class="grid grid-cols-2 gap-3 mb-3">
+                            <!-- 抄表时间输入框 -->
+                            <div>
+                                <label class="block text-sm text-gray-600 mb-1">上次抄表时间 <span class="text-red-500">*</span></label>
+                                <input type="text" id="electricity-previous-date" placeholder="YYYYMMDD" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-electricity/50">
+                            </div>
+                            
+                            <!-- 阶梯选择模块 -->
+                            <div>
+                                <label class="block text-sm text-gray-600 mb-1">阶梯选择</label>
+                                <div class="flex gap-1">
+                                    <div class="tier-option tier-option-active bg-tier1 flex-1" onclick="selectTier('electricity', 1)">1</div>
+                                    <div class="tier-option bg-gray-200 flex-1" onclick="selectTier('electricity', 2)">2</div>
+                                    <div class="tier-option bg-gray-200 flex-1" onclick="selectTier('electricity', 3)">3</div>
+                                </div>
+                                <input type="hidden" id="electricity-selected-tier" value="1">
+                            </div>
+                        </div>
+                        
+                        <!-- 峰电部分 -->
+                        <div class="sub-section">
+                            <h4 class="text-sm font-medium text-electricity mb-2">峰电（如：8:00-21:00）</h4>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-sm text-gray-600 mb-1">已缴读数 (度) <span class="text-red-500">*</span></label>
+                                    <input type="number" id="electricity-peak-previous" placeholder="0.00" step="0.01" inputmode="decimal" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-electricity/50">
+                                </div>
+                                <div class="relative">
+                                    <label class="block text-sm text-gray-600 mb-1">当前读数 (度) <span class="text-red-500">*</span></label>
+                                    <input type="number" id="electricity-peak-current" placeholder="0.00" step="0.01" inputmode="decimal" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-electricity/50">
+                                    <div id="electricity-peak-error" class="error-tooltip">当前读数必须大于或等于已缴读数</div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 谷电部分 -->
+                        <div class="sub-section">
+                            <h4 class="text-sm font-medium text-electricity mb-2">谷电（如：21:00-次日8:00）</h4>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-sm text-gray-600 mb-1">已缴读数 (度) <span class="text-red-500">*</span></label>
+                                    <input type="number" id="electricity-valley-previous" placeholder="0.00" step="0.01" inputmode="decimal" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-electricity/50">
+                                </div>
+                                <div class="relative">
+                                    <label class="block text-sm text-gray-600 mb-1">当前读数 (度) <span class="text-red-500">*</span></label>
+                                    <input type="number" id="electricity-valley-current" placeholder="0.00" step="0.01" inputmode="decimal" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-electricity/50">
+                                    <div id="electricity-valley-error" class="error-tooltip">当前读数必须大于或等于已缴读数</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 水费模块 - 默认收缩 -->
+                <div class="utility-card" id="water-card">
+                    <div class="utility-header" onclick="toggleUtility('water')">
+                        <div class="flex items-center">
+                            <div class="icon-container bg-water/10">
+                                <i class="fa fa-tint text-water text-xl"></i>
+                            </div>
+                            <h3 class="text-lg font-semibold">水费</h3>
+                        </div>
+                        <i class="fa fa-chevron-down collapse-icon" id="water-icon"></i>
+                    </div>
+                    
+                    <div class="utility-content utility-content-collapsed" id="water-content">
+                        <!-- 户号输入框 -->
+                        <div class="mb-3">
+                            <label class="block text-sm text-gray-600 mb-1">户号 <span class="text-red-500">*</span></label>
+                            <input type="text" id="water-account" placeholder="水费户号" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-water/50">
+                        </div>
+                        
+                        <!-- 抄表时间与阶梯选择组合区域 -->
+                        <div class="grid grid-cols-2 gap-3 mb-3">
+                            <!-- 抄表时间输入框 -->
+                            <div>
+                                <label class="block text-sm text-gray-600 mb-1">上次抄表时间 <span class="text-red-500">*</span></label>
+                                <input type="text" id="water-previous-date" placeholder="YYYYMMDD" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-water/50">
+                            </div>
+                            
+                            <!-- 阶梯选择模块 -->
+                            <div>
+                                <label class="block text-sm text-gray-600 mb-1">阶梯选择</label>
+                                <div class="flex gap-1">
+                                    <div class="tier-option tier-option-active bg-tier1 flex-1" onclick="selectTier('water', 1)">1</div>
+                                    <div class="tier-option bg-gray-200 flex-1" onclick="selectTier('water', 2)">2</div>
+                                    <div class="tier-option bg-gray-200 flex-1" onclick="selectTier('water', 3)">3</div>
+                                </div>
+                                <input type="hidden" id="water-selected-tier" value="1">
+                            </div>
+                        </div>
+                        
+                        <div class="sub-section">
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-sm text-gray-600 mb-1">已缴读数 (吨) <span class="text-red-500">*</span></label>
+                                    <input type="number" id="water-previous" placeholder="0.00" step="0.01" inputmode="decimal" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-water/50">
+                                </div>
+                                <div class="relative">
+                                    <label class="block text-sm text-gray-600 mb-1">当前读数 (吨) <span class="text-red-500">*</span></label>
+                                    <input type="number" id="water-current" placeholder="0.00" step="0.01" inputmode="decimal" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-water/50">
+                                    <div id="water-error" class="error-tooltip">当前读数必须大于或等于已缴读数</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 燃气费模块 - 默认收缩 -->
+                <div class="utility-card" id="gas-card">
+                    <div class="utility-header" onclick="toggleUtility('gas')">
+                        <div class="flex items-center">
+                            <div class="icon-container bg-gas/10">
+                                <i class="fa fa-fire text-gas text-xl"></i>
+                            </div>
+                            <h3 class="text-lg font-semibold">燃气费</h3>
+                        </div>
+                        <i class="fa fa-chevron-down collapse-icon" id="gas-icon"></i>
+                    </div>
+                    
+                    <div class="utility-content utility-content-collapsed" id="gas-content">
+                        <!-- 户号输入框 -->
+                        <div class="mb-3">
+                            <label class="block text-sm text-gray-600 mb-1">户号 <span class="text-red-500">*</span></label>
+                            <input type="text" id="gas-account" placeholder="燃气费户号" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gas/50">
+                        </div>
+                        
+                        <!-- 抄表时间与阶梯选择组合区域 -->
+                        <div class="grid grid-cols-2 gap-3 mb-3">
+                            <!-- 抄表时间输入框 -->
+                            <div>
+                                <label class="block text-sm text-gray-600 mb-1">上次抄表时间 <span class="text-red-500">*</span></label>
+                                <input type="text" id="gas-previous-date" placeholder="YYYYMMDD" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gas/50">
+                            </div>
+                            
+                            <!-- 阶梯选择模块 -->
+                            <div>
+                                <label class="block text-sm text-gray-600 mb-1">阶梯选择</label>
+                                <div class="flex gap-1">
+                                    <div class="tier-option tier-option-active bg-tier1 flex-1" onclick="selectTier('gas', 1)">1</div>
+                                    <div class="tier-option bg-gray-200 flex-1" onclick="selectTier('gas', 2)">2</div>
+                                    <div class="tier-option bg-gray-200 flex-1" onclick="selectTier('gas', 3)">3</div>
+                                </div>
+                                <input type="hidden" id="gas-selected-tier" value="1">
+                            </div>
+                        </div>
+                        
+                        <div class="sub-section">
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-sm text-gray-600 mb-1">已缴读数 (m³) <span class="text-red-500">*</span></label>
+                                    <input type="number" id="gas-previous" placeholder="0.00" step="0.01" inputmode="decimal" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gas/50">
+                                </div>
+                                <div class="relative">
+                                    <label class="block text-sm text-gray-600 mb-1">当前读数 (m³) <span class="text-red-500">*</span></label>
+                                    <input type="number" id="gas-current" placeholder="0.00" step="0.01" inputmode="decimal" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gas/50">
+                                    <div id="gas-error" class="error-tooltip">当前读数必须大于或等于已缴读数</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 结算按钮 -->
+                <div class="mt-5">
+                    <button onclick="calculateAll()" class="calculate-btn">
+                        <i class="fa fa-calculator"></i>
+                        <span>计算总费用</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 历史页面内容区 -->
+        <div id="history-page" class="page bg-white page-hidden">
+            <div class="container mx-auto p-4 pb-6">
+                <h2 class="text-xl font-bold mb-5 mt-1">计算历史</h2>
+                <div id="history-list" class="space-y-3">
+                    <!-- 历史记录将在这里动态生成 -->
+                </div>
+                
+                <!-- 空状态显示 -->
+                <div id="history-empty" class="empty-state">
+                    <i class="fa fa-history text-4xl mb-2 opacity-30"></i>
+                    <p>暂无结算记录</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 我的页面内容区 -->
+        <div id="my-page" class="page bg-white page-hidden">
+            <div class="container mx-auto p-4 pb-6">
+                <h2 class="text-xl font-bold mb-5 mt-1">个人中心</h2>
+                
+                <!-- 设置项卡片 - 经纪人信息设置 -->
+                <div class="setting-card" onclick="goToSecondaryPage('agent-info')">
+                    <div class="setting-card-icon">
+                        <i class="fa fa-user-circle text-xl"></i>
+                    </div>
+                    <div class="setting-card-content">
+                        <div class="setting-card-title">经纪人信息设置</div>
+                        <div class="setting-card-desc">管理您的个人联系信息</div>
+                    </div>
+                    <div class="setting-card-arrow">
+                        <i class="fa fa-chevron-right"></i>
+                    </div>
+                </div>
+                
+                <!-- 设置项卡片 - 单价设置 -->
+                <div class="setting-card" onclick="goToSecondaryPage('price-setting')">
+                    <div class="setting-card-icon">
+                        <i class="fa fa-cog text-xl"></i>
+                    </div>
+                    <div class="setting-card-content">
+                        <div class="setting-card-title">单价设置</div>
+                        <div class="setting-card-desc">配置水电燃气的单价信息</div>
+                    </div>
+                    <div class="setting-card-arrow">
+                        <i class="fa fa-chevron-right"></i>
+                    </div>
+                </div>
+                
+                <!-- 设置项卡片 - 关于 -->
+                <div class="setting-card" onclick="goToSecondaryPage('about')">
+                    <div class="setting-card-icon">
+                        <i class="fa fa-info-circle text-xl"></i>
+                    </div>
+                    <div class="setting-card-content">
+                        <div class="setting-card-title">关于</div>
+                        <div class="setting-card-desc">查看应用信息和版本说明</div>
+                    </div>
+                    <div class="setting-card-arrow">
+                        <i class="fa fa-chevron-right"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 经纪人信息设置二级页面 -->
+        <div id="agent-info-page" class="secondary-page secondary-page-hidden">
+            <div class="page-header">
+                <button class="back-button" onclick="backToMyPage()">
+                    <i class="fa fa-arrow-left text-xl"></i>
+                </button>
+                <h2 class="page-title">经纪人信息设置</h2>
+            </div>
+            <div class="page-content">
+                <div class="utility-card mt-3">
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-sm text-gray-600 mb-1">经纪人姓名</label>
+                            <input type="text" id="agent-name" placeholder="请输入经纪人姓名" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50">
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm text-gray-600 mb-1">联系电话</label>
+                            <input type="tel" id="agent-phone" placeholder="请输入联系电话" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50">
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm text-gray-600 mb-1">广告词</label>
+                            <textarea id="agent-slogan" rows="3" placeholder="请输入广告词" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50">后续如有续租、买卖二手房、新房需求，随时与我联系，我将竭诚为您服务！</textarea>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-3">
+                        <button onclick="saveAgentInfo()" class="save-btn w-full">
+                            保存信息
+                        </button>
+                    </div>
+                    <p id="agent-info-message" class="text-center text-sm mt-2 hidden"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 单价设置二级页面 -->
+        <div id="price-setting-page" class="secondary-page secondary-page-hidden">
+            <div class="page-header">
+                <button class="back-button" onclick="backToMyPage()">
+                    <i class="fa fa-arrow-left text-xl"></i>
+                </button>
+                <h2 class="page-title">单价设置</h2>
+            </div>
+            <div class="page-content">
+                <div class="utility-card mt-3">
+                    <!-- 电费阶梯单价设置 -->
+                    <div class="mb-4">
+                        <h4 class="font-medium text-electricity mb-2 flex items-center">
+                            <i class="fa fa-plug mr-2"></i>电费单价 (元/度)
+                        </h4>
+                        
+                        <!-- 峰电阶梯单价 -->
+                        <div class="ml-4 mb-3">
+                            <h5 class="text-sm font-medium mb-2">峰电</h5>
+                            <div class="space-y-2">
+                                <div class="setting-item">
+                                    <div>
+                                        <span class="text-gray-600">第一阶梯</span>
+                                    </div>
+                                    <input type="number" id="setting-peak-tier1" placeholder="0.0000" step="0.0001" inputmode="decimal" class="w-28 px-3 py-1 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-electricity/50 text-right">
+                                </div>
+                                <div class="setting-item">
+                                    <div>
+                                        <span class="text-gray-600">第二阶梯</span>
+                                    </div>
+                                    <input type="number" id="setting-peak-tier2" placeholder="0.0000" step="0.0001" inputmode="decimal" class="w-28 px-3 py-1 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-electricity/50 text-right">
+                                </div>
+                                <div class="setting-item">
+                                    <div>
+                                        <span class="text-gray-600">第三阶梯</span>
+                                    </div>
+                                    <input type="number" id="setting-peak-tier3" placeholder="0.0000" step="0.0001" inputmode="decimal" class="w-28 px-3 py-1 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-electricity/50 text-right">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 谷电阶梯单价 -->
+                        <div class="ml-4">
+                            <h5 class="text-sm font-medium mb-2">谷电（如：21:00-次日8:00）</h5>
+                            <div class="space-y-2">
+                                <div class="setting-item">
+                                    <div>
+                                        <span class="text-gray-600">第一阶梯</span>
+                                    </div>
+                                    <input type="number" id="setting-valley-tier1" placeholder="0.0000" step="0.0001" inputmode="decimal" class="w-28 px-3 py-1 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-electricity/50 text-right">
+                                </div>
+                                <div class="setting-item">
+                                    <div>
+                                        <span class="text-gray-600">第二阶梯</span>
+                                    </div>
+                                    <input type="number" id="setting-valley-tier2" placeholder="0.0000" step="0.0001" inputmode="decimal" class="w-28 px-3 py-1 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-electricity/50 text-right">
+                                </div>
+                                <div class="setting-item">
+                                    <div>
+                                        <span class="text-gray-600">第三阶梯</span>
+                                    </div>
+                                    <input type="number" id="setting-valley-tier3" placeholder="0.0000" step="0.0001" inputmode="decimal" class="w-28 px-3 py-1 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-electricity/50 text-right">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 水费阶梯单价设置 -->
+                    <div class="mb-4">
+                        <h4 class="font-medium text-water mb-2 flex items-center">
+                            <i class="fa fa-tint mr-2"></i>水费单价 (元/吨)
+                        </h4>
+                        
+                        <div class="ml-4 space-y-2">
+                            <div class="setting-item">
+                                <div>
+                                    <span class="text-gray-600">第一阶梯</span>
+                                </div>
+                                <input type="number" id="setting-water-tier1" placeholder="0.0000" step="0.0001" inputmode="decimal" class="w-28 px-3 py-1 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-water/50 text-right">
+                            </div>
+                            <div class="setting-item">
+                                <div>
+                                    <span class="text-gray-600">第二阶梯</span>
+                                </div>
+                                <input type="number" id="setting-water-tier2" placeholder="0.0000" step="0.0001" inputmode="decimal" class="w-28 px-3 py-1 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-water/50 text-right">
+                            </div>
+                            <div class="setting-item">
+                                <div>
+                                    <span class="text-gray-600">第三阶梯</span>
+                                </div>
+                                <input type="number" id="setting-water-tier3" placeholder="0.0000" step="0.0001" inputmode="decimal" class="w-28 px-3 py-1 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-water/50 text-right">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 燃气费阶梯单价设置 -->
+                    <div>
+                        <h4 class="font-medium text-gas mb-2 flex items-center">
+                            <i class="fa fa-fire mr-2"></i>燃气费单价 (元/m³)
+                        </h4>
+                        
+                        <div class="ml-4 space-y-2">
+                            <div class="setting-item">
+                                <div>
+                                    <span class="text-gray-600">第一阶梯</span>
+                                </div>
+                                <input type="number" id="setting-gas-tier1" placeholder="0.0000" step="0.0001" inputmode="decimal" class="w-28 px-3 py-1 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gas/50 text-right">
+                            </div>
+                            <div class="setting-item">
+                                <div>
+                                    <span class="text-gray-600">第二阶梯</span>
+                                </div>
+                                <input type="number" id="setting-gas-tier2" placeholder="0.0000" step="0.0001" inputmode="decimal" class="w-28 px-3 py-1 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gas/50 text-right">
+                            </div>
+                            <div class="setting-item">
+                                <div>
+                                    <span class="text-gray-600">第三阶梯</span>
+                                </div>
+                                <input type="number" id="setting-gas-tier3" placeholder="0.0000" step="0.0001" inputmode="decimal" class="w-28 px-3 py-1 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gas/50 text-right">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="button-group">
+                        <button onclick="savePrices()" class="save-btn flex-1">
+                            保存修改
+                        </button>
+                        <button id="reset-default-btn" onclick="resetToDefaultPrices()" class="reset-btn flex-1">
+                            恢复默认
+                        </button>
+                    </div>
+                    <p id="save-message" class="text-center text-sm mt-2 hidden"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 关于二级页面 -->
+        <div id="about-page" class="secondary-page secondary-page-hidden">
+            <div class="page-header">
+                <button class="back-button" onclick="backToMyPage()">
+                    <i class="fa fa-arrow-left text-xl"></i>
+                </button>
+                <h2 class="page-title">关于</h2>
+            </div>
+            <div class="page-content">
+                <div class="utility-card mt-3">
+                    <div class="py-5 px-2">
+                        <p class="text-center text-2xl font-bold text-primary mb-5">水电燃气费用计算器</p>
+                        <p class="text-center text-gray-600 mb-2">版本 v1.0</p>
+                        <div class="border-t border-gray-100 my-3"></div>
+                        <p class="text-gray-600 mb-2">便捷计算水电燃气费用</p>
+                        <p class="text-gray-600 mb-2">通过输入水电燃气表的读数，自动计算所需缴纳的费用。</p>
+                        <p class="text-gray-600">支持阶梯电价、水价和燃气价格计算，满足不同地区的计费标准。</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 底部导航栏 -->
+    <footer class="bg-white border-t border-gray-200 fixed bottom-0 left-0 right-0 z-30">
+        <div class="grid grid-cols-3 h-16">
+            <button id="nav-settlement" class="flex flex-col items-center justify-center nav-active" onclick="switchPage('settlement')">
+                <i class="fa fa-home text-lg"></i>
+                <span class="text-xs mt-1">首页</span>
+            </button>
+            <button id="nav-history" class="flex flex-col items-center justify-center" onclick="switchPage('history')">
+                <i class="fa fa-history text-lg"></i>
+                <span class="text-xs mt-1">历史</span>
+            </button>
+            <button id="nav-my" class="flex flex-col items-center justify-center" onclick="switchPage('my')">
+                <i class="fa fa-user text-lg"></i>
+                <span class="text-xs mt-1">我的</span>
+            </button>
+        </div>
+    </footer>
+
+    <script>
+        // 单价数据 - 初始值可以根据实际情况设置
+        const defaultPriceData = {
+            electricity: {
+                peak: [0.5583, 0.6083, 0.8583],    // 峰电单价 (元/度)
+                valley: [0.3583, 0.4083, 0.6583]   // 谷电单价 (元/度)
+            },
+            water: [3.41, 4.34, 7.13],           // 水费单价 (元/吨)
+            gas: [3.02, 3.62, 4.53]              // 燃气费单价 (元/m³)
+        };
+        
+        // 当前单价数据
+        let priceData = JSON.parse(JSON.stringify(defaultPriceData));
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 初始化单价设置表单
+            initPriceSettings();
+            
+            // 初始化经纪人信息
+            initAgentInfo();
+            
+            // 初始化默认显示首页
+            switchPage('settlement');
+            
+            // 为所有输入框添加输入事件监听，实时计算费用
+            addInputEventListeners();
+            
+            // 检查历史记录是否为空
+            checkHistoryEmpty();
+            
+            // 为当前读数输入框添加鼠标悬停事件，显示错误提示
+            addReadingHoverEvents();
+            
+            // 为恢复默认按钮添加额外的事件监听，确保能正常工作
+            document.getElementById('reset-default-btn').addEventListener('click', resetToDefaultPrices);
+        });
+
+        // 切换页面
+        function switchPage(pageName) {
+            // 隐藏所有主页面和二级页面
+            document.querySelectorAll('.page').forEach(page => {
+                page.classList.add('page-hidden');
+            });
+            document.querySelectorAll('.secondary-page').forEach(page => {
+                page.classList.add('secondary-page-hidden');
+            });
+            
+            // 显示目标主页面
+            const targetPage = document.getElementById(`${pageName}-page`);
+            if (targetPage) {
+                targetPage.classList.remove('page-hidden');
+            }
+            
+            // 更新导航按钮状态
+            document.querySelectorAll('footer button').forEach(btn => {
+                btn.classList.remove('nav-active');
+            });
+            document.getElementById(`nav-${pageName}`).classList.add('nav-active');
+            
+            // 如果切换到历史页面，刷新历史记录
+            if (pageName === 'history') {
+                loadHistoryRecords();
+            }
+        }
+
+        // 前往二级页面
+        function goToSecondaryPage(pageName) {
+            // 隐藏所有主页面
+            document.querySelectorAll('.page').forEach(page => {
+                page.classList.add('page-hidden');
+            });
+            
+            // 显示目标二级页面
+            const targetPage = document.getElementById(`${pageName}-page`);
+            if (targetPage) {
+                targetPage.classList.remove('secondary-page-hidden');
+            }
+        }
+
+        // 返回我的页面
+        function backToMyPage() {
+            // 隐藏所有二级页面
+            document.querySelectorAll('.secondary-page').forEach(page => {
+                page.classList.add('secondary-page-hidden');
+            });
+            
+            // 显示我的页面
+            document.getElementById('my-page').classList.remove('page-hidden');
+        }
+
+        // 切换工具类别的展开/收缩状态 - 实现互斥展开
+        function toggleUtility(utilityType) {
+            // 定义所有费用模块类型
+            const allUtilities = ['electricity', 'water', 'gas'];
+            
+            // 获取当前模块的内容和图标
+            const currentContent = document.getElementById(`${utilityType}-content`);
+            const currentIcon = document.getElementById(`${utilityType}-icon`);
+            
+            if (!currentContent || !currentIcon) {
+                return;
+            }
+            
+            // 检查当前模块是否已展开
+            const isExpanded = currentContent.classList.contains('utility-content-expanded');
+            
+            // 先关闭所有模块
+            allUtilities.forEach(type => {
+                const content = document.getElementById(`${type}-content`);
+                const icon = document.getElementById(`${type}-icon`);
+                
+                if (content && icon) {
+                    // 收缩内容
+                    content.classList.remove('utility-content-expanded');
+                    content.classList.add('utility-content-collapsed');
+                    
+                    // 重置图标
+                    icon.classList.remove('rotate-icon');
+                }
+            });
+            
+            // 如果当前模块原本是收缩的，则展开它
+            if (!isExpanded) {
+                currentContent.classList.remove('utility-content-collapsed');
+                currentContent.classList.add('utility-content-expanded');
+                currentIcon.classList.add('rotate-icon');
+            }
+        }
+
+        // 选择阶梯
+        function selectTier(utilityType, tier) {
+            // 更新隐藏字段值
+            const tierInput = document.getElementById(`${utilityType}-selected-tier`);
+            if (tierInput) {
+                tierInput.value = tier;
+            }
+            
+            // 更新UI选中状态
+            const activeTier = document.querySelector(`#${utilityType}-card .tier-option-active`);
+            if (!activeTier) {
+                return;
+            }
+            
+            const container = activeTier.parentNode;
+            const tiers = container.querySelectorAll('.tier-option');
+            
+            tiers.forEach((t, index) => {
+                if (index + 1 === tier) {
+                    t.classList.add('tier-option-active');
+                    // 根据阶梯设置背景色
+                    if (tier === 1) t.classList.add('bg-tier1');
+                    else if (tier === 2) t.classList.add('bg-tier2');
+                    else if (tier === 3) t.classList.add('bg-tier3');
+                } else {
+                    t.classList.remove('tier-option-active', 'bg-tier1', 'bg-tier2', 'bg-tier3');
+                    t.classList.add('bg-gray-200');
+                }
+            });
+            
+            // 重新计算费用
+            calculateUtility(utilityType);
+        }
+
+        /**
+         * 验证读数是否有效（当前读数 >= 已缴读数）
+         * @param {string} previousId - 已缴读数输入框ID
+         * @param {string} currentId - 当前读数输入框ID
+         * @returns {boolean} 验证结果
+         */
+        function validateReadings(previousId, currentId) {
+            // 清除之前的错误状态
+            clearFieldError(currentId);
+            
+            const previousInput = document.getElementById(previousId);
+            const currentInput = document.getElementById(currentId);
+            
+            if (!previousInput || !currentInput) {
+                return false;
+            }
+            
+            // 如果任一输入框为空，不验证
+            if (!previousInput.value.trim() || !currentInput.value.trim()) {
+                return true;
+            }
+            
+            const previous = parseFloat(previousInput.value);
+            const current = parseFloat(currentInput.value);
+            
+            // 验证数值有效性
+            if (isNaN(previous) || isNaN(current) || current < previous) {
+                // 添加错误样式
+                currentInput.classList.add('field-error');
+                
+                // 显示错误提示
+                const errorId = currentId.replace('current', 'error');
+                const errorEl = document.getElementById(errorId);
+                if (errorEl) {
+                    errorEl.classList.add('error-tooltip-visible');
+                    
+                    // 3秒后自动隐藏提示
+                    setTimeout(() => {
+                        if (errorEl) errorEl.classList.remove('error-tooltip-visible');
+                    }, 3000);
+                }
+                
+                return false;
+            }
+            
+            return true;
+        }
+
+        /**
+         * 验证日期输入是否有效（格式为YYYYMMDD）
+         * @param {string} utilityType - 费用类型
+         * @returns {boolean} 验证结果
+         */
+        function validateDateInput(utilityType) {
+            const dateInput = document.getElementById(`${utilityType}-previous-date`);
+            
+            if (!dateInput) {
+                return false;
+            }
+            
+            // 清除之前的错误状态
+            dateInput.classList.remove('field-error');
+            
+            const dateValue = dateInput.value.trim();
+            
+            // 空值验证失败
+            if (!dateValue) {
+                dateInput.classList.add('field-error');
+                return false;
+            }
+            
+            // 格式验证（YYYYMMDD）
+            if (!/^\d{8}$/.test(dateValue)) {
+                dateInput.classList.add('field-error');
+                return false;
+            }
+            
+            // 日期有效性验证
+            const year = parseInt(dateValue.substring(0, 4));
+            const month = parseInt(dateValue.substring(4, 6)) - 1; // 月份从0开始
+            const day = parseInt(dateValue.substring(6, 8));
+            
+            const date = new Date(year, month, day);
+            if (date.getFullYear() !== year || date.getMonth() !== month || date.getDate() !== day) {
+                dateInput.classList.add('field-error');
+                return false;
+            }
+            
+            return true;
+        }
+
+        /**
+         * 验证户号是否已填写
+         * @param {string} utilityType - 费用类型
+         * @returns {boolean} 验证结果
+         */
+        function validateAccount(utilityType) {
+            const accountInput = document.getElementById(`${utilityType}-account`);
+            
+            if (!accountInput) {
+                return false;
+            }
+            
+            // 清除之前的错误状态
+            accountInput.classList.remove('field-error');
+            
+            const accountValue = accountInput.value.trim();
+            
+            // 空值验证失败
+            if (!accountValue) {
+                accountInput.classList.add('field-error');
+                return false;
+            }
+            
+            return true;
+        }
+
+        /**
+         * 检查模块是否有任何字段被填写
+         * @param {string} utilityType - 费用类型
+         * @returns {boolean} 检查结果
+         */
+        function hasAnyFieldFilled(utilityType) {
+            if (utilityType === 'electricity') {
+                // 检查电费模块的所有字段
+                return document.getElementById('electricity-account').value.trim() ||
+                       document.getElementById('electricity-previous-date').value.trim() ||
+                       document.getElementById('electricity-peak-previous').value.trim() ||
+                       document.getElementById('electricity-peak-current').value.trim() ||
+                       document.getElementById('electricity-valley-previous').value.trim() ||
+                       document.getElementById('electricity-valley-current').value.trim();
+            } else if (utilityType === 'water') {
+                // 检查水费模块的所有字段
+                return document.getElementById('water-account').value.trim() ||
+                       document.getElementById('water-previous-date').value.trim() ||
+                       document.getElementById('water-previous').value.trim() ||
+                       document.getElementById('water-current').value.trim();
+            } else if (utilityType === 'gas') {
+                // 检查燃气费模块的所有字段
+                return document.getElementById('gas-account').value.trim() ||
+                       document.getElementById('gas-previous-date').value.trim() ||
+                       document.getElementById('gas-previous').value.trim() ||
+                       document.getElementById('gas-current').value.trim();
+            }
+            
+            return false;
+        }
+
+        /**
+         * 验证电费模块是否完整填写（如果有任何字段被填写）
+         * @returns {boolean} 验证结果
+         */
+        function validateElectricityModule() {
+            // 如果没有任何字段被填写，不需要验证
+            if (!hasAnyFieldFilled('electricity')) {
+                return true;
+            }
+            
+            // 验证户号
+            if (!validateAccount('electricity')) {
+                return false;
+            }
+            
+            // 验证抄表时间
+            if (!validateDateInput('electricity')) {
+                return false;
+            }
+            
+            // 验证峰电读数
+            const peakPrev = document.getElementById('electricity-peak-previous').value.trim();
+            const peakCurr = document.getElementById('electricity-peak-current').value.trim();
+            
+            // 峰电读数必须都填写
+            if ((peakPrev && !peakCurr) || (!peakPrev && peakCurr)) {
+                if (!peakPrev) {
+                    document.getElementById('electricity-peak-previous').classList.add('field-error');
+                }
+                if (!peakCurr) {
+                    document.getElementById('electricity-peak-current').classList.add('field-error');
+                }
+                return false;
+            }
+            
+            // 验证峰电读数有效性
+            if (peakPrev && peakCurr && !validateReadings('electricity-peak-previous', 'electricity-peak-current')) {
+                return false;
+            }
+            
+            // 验证谷电读数
+            const valleyPrev = document.getElementById('electricity-valley-previous').value.trim();
+            const valleyCurr = document.getElementById('electricity-valley-current').value.trim();
+            
+            // 谷电读数必须都填写
+            if ((valleyPrev && !valleyCurr) || (!valleyPrev && valleyCurr)) {
+                if (!valleyPrev) {
+                    document.getElementById('electricity-valley-previous').classList.add('field-error');
+                }
+                if (!valleyCurr) {
+                    document.getElementById('electricity-valley-current').classList.add('field-error');
+                }
+                return false;
+            }
+            
+            // 验证谷电读数有效性
+            if (valleyPrev && valleyCurr && !validateReadings('electricity-valley-previous', 'electricity-valley-current')) {
+                return false;
+            }
+            
+            // 峰电和谷电至少填写一组
+            if (!peakPrev && !peakCurr && !valleyPrev && !valleyCurr) {
+                document.getElementById('electricity-peak-previous').classList.add('field-error');
+                document.getElementById('electricity-valley-previous').classList.add('field-error');
+                return false;
+            }
+            
+            return true;
+        }
+
+        /**
+         * 验证水费模块是否完整填写（如果有任何字段被填写）
+         * @returns {boolean} 验证结果
+         */
+        function validateWaterModule() {
+            // 如果没有任何字段被填写，不需要验证
+            if (!hasAnyFieldFilled('water')) {
+                return true;
+            }
+            
+            // 验证户号
+            if (!validateAccount('water')) {
+                return false;
+            }
+            
+            // 验证抄表时间
+            if (!validateDateInput('water')) {
+                return false;
+            }
+            
+            // 验证读数
+            const prev = document.getElementById('water-previous').value.trim();
+            const curr = document.getElementById('water-current').value.trim();
+            
+            // 读数必须都填写
+            if ((prev && !curr) || (!prev && curr)) {
+                if (!prev) {
+                    document.getElementById('water-previous').classList.add('field-error');
+                }
+                if (!curr) {
+                    document.getElementById('water-current').classList.add('field-error');
+                }
+                return false;
+            }
+            
+            // 读数不能都为空
+            if (!prev && !curr) {
+                document.getElementById('water-previous').classList.add('field-error');
+                document.getElementById('water-current').classList.add('field-error');
+                return false;
+            }
+            
+            // 验证读数有效性
+            if (!validateReadings('water-previous', 'water-current')) {
+                return false;
+            }
+            
+            return true;
+        }
+
+        /**
+         * 验证燃气费模块是否完整填写（如果有任何字段被填写）
+         * @returns {boolean} 验证结果
+         */
+        function validateGasModule() {
+            // 如果没有任何字段被填写，不需要验证
+            if (!hasAnyFieldFilled('gas')) {
+                return true;
+            }
+            
+            // 验证户号
+            if (!validateAccount('gas')) {
+                return false;
+            }
+            
+            // 验证抄表时间
+            if (!validateDateInput('gas')) {
+                return false;
+            }
+            
+            // 验证读数
+            const prev = document.getElementById('gas-previous').value.trim();
+            const curr = document.getElementById('gas-current').value.trim();
+            
+            // 读数必须都填写
+            if ((prev && !curr) || (!prev && curr)) {
+                if (!prev) {
+                    document.getElementById('gas-previous').classList.add('field-error');
+                }
+                if (!curr) {
+                    document.getElementById('gas-current').classList.add('field-error');
+                }
+                return false;
+            }
+            
+            // 读数不能都为空
+            if (!prev && !curr) {
+                document.getElementById('gas-previous').classList.add('field-error');
+                document.getElementById('gas-current').classList.add('field-error');
+                return false;
+            }
+            
+            // 验证读数有效性
+            if (!validateReadings('gas-previous', 'gas-current')) {
+                return false;
+            }
+            
+            return true;
+        }
+
+        /**
+         * 清除字段的错误状态
+         * @param {string} fieldId - 字段ID
+         */
+        function clearFieldError(fieldId) {
+            const field = document.getElementById(fieldId);
+            if (field) {
+                field.classList.remove('field-error');
+                
+                // 清除相关的错误提示
+                const errorId = fieldId.replace('current', 'error');
+                const errorEl = document.getElementById(errorId);
+                if (errorEl) {
+                    errorEl.classList.remove('error-tooltip-visible');
+                }
+            }
+        }
+
+        /**
+         * 计算单个费用模块的费用
+         * @param {string} utilityType - 费用类型 (electricity, water, gas)
+         * @returns {number} 计算出的费用
+         */
+        function calculateUtility(utilityType) {
+            if (utilityType === 'electricity') {
+                return calculateElectricity();
+            } else if (utilityType === 'water') {
+                return calculateWater();
+            } else if (utilityType === 'gas') {
+                return calculateGas();
+            }
+            return 0;
+        }
+
+        /**
+         * 计算电费
+         * @returns {number} 电费总金额
+         */
+        function calculateElectricity() {
+            // 获取阶梯选择
+            const tier = parseInt(document.getElementById('electricity-selected-tier').value) - 1; // 转为0-based索引
+            
+            // 获取峰电读数
+            const peakPrevious = parseFloat(document.getElementById('electricity-peak-previous').value) || 0;
+            const peakCurrent = parseFloat(document.getElementById('electricity-peak-current').value) || 0;
+            const peakUsage = Math.max(0, peakCurrent - peakPrevious);
+            
+            // 获取谷电读数
+            const valleyPrevious = parseFloat(document.getElementById('electricity-valley-previous').value) || 0;
+            const valleyCurrent = parseFloat(document.getElementById('electricity-valley-current').value) || 0;
+            const valleyUsage = Math.max(0, valleyCurrent - valleyPrevious);
+            
+            // 计算费用
+            const peakPrice = priceData.electricity.peak[tier] || 0;
+            const valleyPrice = priceData.electricity.valley[tier] || 0;
+            
+            const peakTotal = peakUsage * peakPrice;
+            const valleyTotal = valleyUsage * valleyPrice;
+            const total = peakTotal + valleyTotal;
+            
+            return total;
+        }
+
+        /**
+         * 计算水费
+         * @returns {number} 水费总金额
+         */
+        function calculateWater() {
+            // 获取阶梯选择
+            const tier = parseInt(document.getElementById('water-selected-tier').value) - 1; // 转为0-based索引
+            
+            // 获取读数
+            const previous = parseFloat(document.getElementById('water-previous').value) || 0;
+            const current = parseFloat(document.getElementById('water-current').value) || 0;
+            const usage = Math.max(0, current - previous);
+            
+            // 计算费用
+            const price = priceData.water[tier] || 0;
+            const total = usage * price;
+            
+            return total;
+        }
+
+        /**
+         * 计算燃气费
+         * @returns {number} 燃气费总金额
+         */
+        function calculateGas() {
+            // 获取阶梯选择
+            const tier = parseInt(document.getElementById('gas-selected-tier').value) - 1; // 转为0-based索引
+            
+            // 获取读数
+            const previous = parseFloat(document.getElementById('gas-previous').value) || 0;
+            const current = parseFloat(document.getElementById('gas-current').value) || 0;
+            const usage = Math.max(0, current - previous);
+            
+            // 计算费用
+            const price = priceData.gas[tier] || 0;
+            const total = usage * price;
+            
+            return total;
+        }
+
+        /**
+         * 计算所有费用
+         */
+        function calculateAll() {
+            // 验证基本信息
+            const address = document.getElementById('detail-address').value.trim();
+            if (!address) {
+                document.getElementById('detail-address').classList.add('field-error');
+                showToast('请填写物业地址', 'error');
+                return;
+            }
+            
+            // 验证各个模块
+            if (!validateElectricityModule()) {
+                showToast('电费模块内容未填全', 'error');
+                // 展开电费模块
+                if (!document.getElementById('electricity-content').classList.contains('utility-content-expanded')) {
+                    toggleUtility('electricity');
+                }
+                return;
+            }
+            
+            if (!validateWaterModule()) {
+                showToast('水费模块内容未填全', 'error');
+                // 展开水费模块
+                if (!document.getElementById('water-content').classList.contains('utility-content-expanded')) {
+                    toggleUtility('water');
+                }
+                return;
+            }
+            
+            if (!validateGasModule()) {
+                showToast('燃气费模块内容未填全', 'error');
+                // 展开燃气费模块
+                if (!document.getElementById('gas-content').classList.contains('utility-content-expanded')) {
+                    toggleUtility('gas');
+                }
+                return;
+            }
+            
+            // 计算各项费用
+            const electricityTotal = calculateElectricity();
+            const waterTotal = calculateWater();
+            const gasTotal = calculateGas();
+            const total = electricityTotal + waterTotal + gasTotal;
+            
+            // 保存记录
+            saveRecord({
+                address,
+                electricity: {
+                    hasContent: hasAnyFieldFilled('electricity'),
+                    account: document.getElementById('electricity-account').value.trim(),
+                    previousDate: document.getElementById('electricity-previous-date').value.trim(),
+                    tier: parseInt(document.getElementById('electricity-selected-tier').value),
+                    peakPrevious: parseFloat(document.getElementById('electricity-peak-previous').value) || 0,
+                    peakCurrent: parseFloat(document.getElementById('electricity-peak-current').value) || 0,
+                    valleyPrevious: parseFloat(document.getElementById('electricity-valley-previous').value) || 0,
+                    valleyCurrent: parseFloat(document.getElementById('electricity-valley-current').value) || 0,
+                    // 新增：保存单价信息
+                    peakPrice: priceData.electricity.peak[parseInt(document.getElementById('electricity-selected-tier').value) - 1],
+                    valleyPrice: priceData.electricity.valley[parseInt(document.getElementById('electricity-selected-tier').value) - 1],
+                    total: electricityTotal
+                },
+                water: {
+                    hasContent: hasAnyFieldFilled('water'),
+                    account: document.getElementById('water-account').value.trim(),
+                    previousDate: document.getElementById('water-previous-date').value.trim(),
+                    tier: parseInt(document.getElementById('water-selected-tier').value),
+                    previous: parseFloat(document.getElementById('water-previous').value) || 0,
+                    current: parseFloat(document.getElementById('water-current').value) || 0,
+                    total: waterTotal
+                },
+                gas: {
+                    hasContent: hasAnyFieldFilled('gas'),
+                    account: document.getElementById('gas-account').value.trim(),
+                    previousDate: document.getElementById('gas-previous-date').value.trim(),
+                    tier: parseInt(document.getElementById('gas-selected-tier').value),
+                    previous: parseFloat(document.getElementById('gas-previous').value) || 0,
+                    current: parseFloat(document.getElementById('gas-current').value) || 0,
+                    total: gasTotal
+                },
+                total: total,
+                timestamp: new Date().getTime()
+            });
+            
+            // 显示成功提示
+            showToast(`总费用计算成功：¥${total.toFixed(2)}`, 'success');
+            
+            // 切换到历史页面
+            setTimeout(() => {
+                switchPage('history');
+            }, 1500);
+        }
+
+        /**
+         * 保存记录到本地存储
+         * @param {Object} record - 要保存的记录
+         */
+        function saveRecord(record) {
+            let history = JSON.parse(localStorage.getItem('utilityBillHistory') || '[]');
+            
+            // 添加新记录到历史列表开头
+            history.unshift(record);
+            
+            // 限制历史记录数量（最多100条）
+            if (history.length > 100) {
+                history = history.slice(0, 100);
+            }
+            
+            // 保存回本地存储
+            localStorage.setItem('utilityBillHistory', JSON.stringify(history));
+            
+            // 更新历史记录列表
+            loadHistoryRecords();
+        }
+
+        /**
+         * 加载历史记录
+         */
+        function loadHistoryRecords() {
+            const historyList = document.getElementById('history-list');
+            if (!historyList) return;
+            
+            // 清空列表
+            historyList.innerHTML = '';
+            
+            // 从本地存储获取历史记录
+            const history = JSON.parse(localStorage.getItem('utilityBillHistory') || '[]');
+            
+            // 检查是否有记录
+            checkHistoryEmpty();
+            
+            // 渲染每条记录
+            history.forEach((record, index) => {
+                historyList.appendChild(renderHistoryRecord(record, index));
+            });
+        }
+
+        /**
+         * 渲染单条历史记录
+         * @param {Object} record - 记录数据
+         * @param {number} index - 记录索引
+         * @returns {HTMLElement} 渲染后的DOM元素
+         */
+        function renderHistoryRecord(record, index) {
+            const container = document.createElement('div');
+            container.className = 'history-item-container';
+            container.dataset.index = index;
+            
+            // 格式化日期
+            const date = new Date(record.timestamp);
+            const formattedDate = `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')}`;
+            const formattedTime = `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+            
+            // 构建历史记录头部
+            container.innerHTML = `
+                <div class="history-header" onclick="toggleHistoryDetails(${index})">
+                    <div class="history-header-content">
+                        <div class="history-address">${record.address}</div>
+                        <div class="history-meta">
+                            <div class="history-meta-item">
+                                <i class="fa fa-calendar-o mr-1"></i>
+                                <span>${formattedDate} ${formattedTime}</span>
+                            </div>
+                            <div class="history-meta-item">
+                                <i class="fa fa-calculator mr-1"></i>
+                                <span>总费用：¥${record.total.toFixed(2)}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="history-toggle">
+                        <i class="fa fa-chevron-down" id="history-icon-${index}"></i>
+                    </div>
+                </div>
+                <div class="history-details history-details-collapsed" id="history-details-${index}">
+                    ${renderHistoryDetails(record)}
+                </div>
+            `;
+            
+            return container;
+        }
+
+        /**
+         * 渲染历史记录详情
+         * @param {Object} record - 记录数据
+         * @returns {string} HTML字符串
+         */
+        function renderHistoryDetails(record) {
+            let detailsHTML = '';
+            
+            // 添加经纪人服务提示文字模块（仅保留这个，隐藏选中的经纪人信息卡片）
+            const agentInfo = JSON.parse(localStorage.getItem('agentInfo') || '{}');
+            // 获取广告词，如未设置则使用默认值
+            const slogan = agentInfo.slogan || '后续如有续租、买卖二手房、新房需求，随时与我联系，我将竭诚为您服务！';
+            detailsHTML += `
+                <!-- 经纪人服务提示文字模块 -->
+                <div class="agent-service-note mb-3 editing-breathing-bg">
+                    本次费用明细由经纪人<span class="text-primary font-bold">齐文彬</span>为您结算，我的电话是<span class="text-primary font-bold">17315438889</span>，这里是广告，测试广告位置！！！！
+                </div>
+            `;
+            
+            // 只在有内容的情况下显示电费模块
+            if (record.electricity.hasContent) {
+                const elec = record.electricity;
+                const peakUsage = Math.max(0, elec.peakCurrent - elec.peakPrevious);
+                const valleyUsage = Math.max(0, elec.valleyCurrent - elec.valleyPrevious);
+                
+                // 格式化日期
+                let formattedDate = elec.previousDate;
+                if (formattedDate.length === 8) {
+                    formattedDate = `${formattedDate.substring(0, 4)}-${formattedDate.substring(4, 6)}-${formattedDate.substring(6, 8)}`;
+                }
+                
+                detailsHTML += `
+                    <div class="detail-section">
+                        <h4 class="font-medium text-electricity mb-2 flex items-center">
+                            <i class="fa fa-plug mr-2"></i>电费
+                            <span class="tier-badge tier-${elec.tier} ml-2">第${elec.tier}阶梯</span>
+                            <span class="account-number ml-2">${elec.account}</span>
+                        </h4>
+                        <div class="detail-meta mb-2">上次抄表时间：${formattedDate}</div>
+                        <div class="detail-double-row">
+                            <div class="detail-double-col">
+                                <div>峰电已缴：${elec.peakPrevious.toFixed(2)} 度</div>
+                                <div>峰电当前：${elec.peakCurrent.toFixed(2)} 度</div>
+                                <div>峰电用量：${peakUsage.toFixed(2)} 度</div>
+                                <div>峰电单价：${elec.peakPrice.toFixed(4)} 元/度</div>
+                            </div>
+                            <div class="detail-double-col">
+                                <div>谷电已缴：${elec.valleyPrevious.toFixed(2)} 度</div>
+                                <div>谷电当前：${elec.valleyCurrent.toFixed(2)} 度</div>
+                                <div>谷电用量：${valleyUsage.toFixed(2)} 度</div>
+                                <div>谷电单价：${elec.valleyPrice.toFixed(4)} 元/度</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            // 只在有内容的情况下显示水费模块
+            if (record.water.hasContent) {
+                const water = record.water;
+                const usage = Math.max(0, water.current - water.previous);
+                
+                // 格式化日期
+                let formattedDate = water.previousDate;
+                if (formattedDate.length === 8) {
+                    formattedDate = `${formattedDate.substring(0, 4)}-${formattedDate.substring(4, 6)}-${formattedDate.substring(6, 8)}`;
+                }
+                
+                // 获取当前阶梯的单价
+                const waterPrice = priceData.water[water.tier - 1] || 0;
+                
+                detailsHTML += `
+                    <div class="detail-section">
+                        <h4 class="font-medium text-water mb-2 flex items-center">
+                            <i class="fa fa-tint mr-2"></i>水费
+                            <span class="tier-badge tier-${water.tier} ml-2">第${water.tier}阶梯</span>
+                            <span class="account-number ml-2">${water.account}</span>
+                        </h4>
+                        <div class="detail-meta mb-2">上次抄表时间：${formattedDate}</div>
+                        <div class="text-sm py-1">
+                            <div class="reading-row">
+                                <div>已缴读数：${water.previous.toFixed(2)} 吨</div>
+                                <div>当前读数：${water.current.toFixed(2)} 吨</div>
+                            </div>
+                            <div>用量：${usage.toFixed(2)} 吨</div>
+                            <div>单价：${waterPrice.toFixed(4)} 元/吨</div>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            // 只在有内容的情况下显示燃气费模块
+            if (record.gas.hasContent) {
+                const gas = record.gas;
+                const usage = Math.max(0, gas.current - gas.previous);
+                
+                // 格式化日期
+                let formattedDate = gas.previousDate;
+                if (formattedDate.length === 8) {
+                    formattedDate = `${formattedDate.substring(0, 4)}-${formattedDate.substring(4, 6)}-${formattedDate.substring(6, 8)}`;
+                }
+                
+                // 获取当前阶梯的单价
+                const gasPrice = priceData.gas[gas.tier - 1] || 0;
+                
+                detailsHTML += `
+                    <div class="detail-section">
+                        <h4 class="font-medium text-gas mb-2 flex items-center">
+                            <i class="fa fa-fire mr-2"></i>燃气费
+                            <span class="tier-badge tier-${gas.tier} ml-2">第${gas.tier}阶梯</span>
+                            <span class="account-number ml-2">${gas.account}</span>
+                        </h4>
+                        <div class="detail-meta mb-2">上次抄表时间：${formattedDate}</div>
+                        <div class="text-sm py-1">
+                            <div class="reading-row">
+                                <div>已缴读数：${gas.previous.toFixed(2)} m³</div>
+                                <div>当前读数：${gas.current.toFixed(2)} m³</div>
+                            </div>
+                            <div>用量：${usage.toFixed(2)} m³</div>
+                            <div>单价：${gasPrice.toFixed(4)} 元/m³</div>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            // 添加总计行
+            detailsHTML += `
+                <div class="summary-total">
+                    <div class="summary-total-label">总费用</div>
+                    <div class="summary-total-amount">¥${record.total.toFixed(2)}</div>
+                </div>
+            `;
+            
+            return detailsHTML;
+        }
+
+        /**
+         * 切换历史记录详情的展开/收缩状态
+         * @param {number} index - 记录索引
+         */
+        function toggleHistoryDetails(index) {
+            const detailsEl = document.getElementById(`history-details-${index}`);
+            const iconEl = document.getElementById(`history-icon-${index}`);
+            
+            if (detailsEl && iconEl) {
+                if (detailsEl.classList.contains('history-details-collapsed')) {
+                    detailsEl.classList.remove('history-details-collapsed');
+                    detailsEl.classList.add('history-details-expanded');
+                    iconEl.classList.add('rotate-icon');
+                } else {
+                    detailsEl.classList.remove('history-details-expanded');
+                    detailsEl.classList.add('history-details-collapsed');
+                    iconEl.classList.remove('rotate-icon');
+                }
+            }
+        }
+
+        /**
+         * 检查历史记录是否为空
+         */
+        function checkHistoryEmpty() {
+            const history = JSON.parse(localStorage.getItem('utilityBillHistory') || '[]');
+            const emptyState = document.getElementById('history-empty');
+            
+            if (emptyState) {
+                if (history.length === 0) {
+                    emptyState.style.display = 'block';
+                } else {
+                    emptyState.style.display = 'none';
+                }
+            }
+        }
+
+        /**
+         * 显示提示消息
+         * @param {string} message - 消息内容
+         * @param {string} type - 消息类型 (success, error)
+         * @param {number} duration - 显示时长(毫秒)，默认3000
+         */
+        function showToast(message, type = 'success', duration = 3000) {
+            const toast = document.getElementById('toast');
+            if (!toast) return;
+            
+            // 设置消息内容和类型
+            toast.textContent = message;
+            toast.className = 'toast';
+            toast.classList.add(`toast-${type}`);
+            
+            // 显示提示
+            toast.classList.add('toast-show');
+            
+            // 定时隐藏
+            setTimeout(() => {
+                toast.classList.remove('toast-show');
+            }, duration);
+        }
+
+        /**
+         * 为所有输入框添加输入事件监听
+         */
+        function addInputEventListeners() {
+            // 电费相关输入框
+            document.getElementById('electricity-peak-previous').addEventListener('input', () => calculateUtility('electricity'));
+            document.getElementById('electricity-peak-current').addEventListener('input', () => {
+                validateReadings('electricity-peak-previous', 'electricity-peak-current');
+                calculateUtility('electricity');
+            });
+            document.getElementById('electricity-valley-previous').addEventListener('input', () => calculateUtility('electricity'));
+            document.getElementById('electricity-valley-current').addEventListener('input', () => {
+                validateReadings('electricity-valley-previous', 'electricity-valley-current');
+                calculateUtility('electricity');
+            });
+            
+            // 水费相关输入框
+            document.getElementById('water-previous').addEventListener('input', () => calculateUtility('water'));
+            document.getElementById('water-current').addEventListener('input', () => {
+                validateReadings('water-previous', 'water-current');
+                calculateUtility('water');
+            });
+            
+            // 燃气费相关输入框
+            document.getElementById('gas-previous').addEventListener('input', () => calculateUtility('gas'));
+            document.getElementById('gas-current').addEventListener('input', () => {
+                validateReadings('gas-previous', 'gas-current');
+                calculateUtility('gas');
+            });
+            
+            // 地址输入框
+            document.getElementById('detail-address').addEventListener('input', function() {
+                this.classList.remove('field-error');
+            });
+            
+            // 户号输入框
+            document.getElementById('electricity-account').addEventListener('input', function() {
+                this.classList.remove('field-error');
+            });
+            document.getElementById('water-account').addEventListener('input', function() {
+                this.classList.remove('field-error');
+            });
+            document.getElementById('gas-account').addEventListener('input', function() {
+                this.classList.remove('field-error');
+            });
+            
+            // 日期输入框
+            document.getElementById('electricity-previous-date').addEventListener('input', function() {
+                this.classList.remove('field-error');
+            });
+            document.getElementById('water-previous-date').addEventListener('input', function() {
+                this.classList.remove('field-error');
+            });
+            document.getElementById('gas-previous-date').addEventListener('input', function() {
+                this.classList.remove('field-error');
+            });
+        }
+
+        /**
+         * 为当前读数输入框添加鼠标悬停事件
+         */
+        function addReadingHoverEvents() {
+            const currentInputs = [
+                'electricity-peak-current',
+                'electricity-valley-current',
+                'water-current',
+                'gas-current'
+            ];
+            
+            currentInputs.forEach(inputId => {
+                const input = document.getElementById(inputId);
+                if (input) {
+                    input.addEventListener('mouseenter', function() {
+                        if (this.classList.contains('field-error')) {
+                            const errorId = inputId.replace('current', 'error');
+                            const errorEl = document.getElementById(errorId);
+                            if (errorEl) {
+                                errorEl.classList.add('error-tooltip-visible');
+                            }
+                        }
+                    });
+                    
+                    input.addEventListener('mouseleave', function() {
+                        const errorId = inputId.replace('current', 'error');
+                        const errorEl = document.getElementById(errorId);
+                        if (errorEl) {
+                            errorEl.classList.remove('error-tooltip-visible');
+                        }
+                    });
+                }
+            });
+        }
+
+        /**
+         * 初始化单价设置表单
+         */
+        function initPriceSettings() {
+            // 从本地存储加载保存的单价设置，如果没有则使用默认值
+            const savedPrices = localStorage.getItem('utilityPriceSettings');
+            if (savedPrices) {
+                try {
+                    priceData = JSON.parse(savedPrices);
+                } catch (e) {
+                    console.error('Failed to parse saved prices:', e);
+                    priceData = JSON.parse(JSON.stringify(defaultPriceData));
+                }
+            }
+            
+            // 设置表单值
+            document.getElementById('setting-peak-tier1').value = priceData.electricity.peak[0];
+            document.getElementById('setting-peak-tier2').value = priceData.electricity.peak[1];
+            document.getElementById('setting-peak-tier3').value = priceData.electricity.peak[2];
+            
+            document.getElementById('setting-valley-tier1').value = priceData.electricity.valley[0];
+            document.getElementById('setting-valley-tier2').value = priceData.electricity.valley[1];
+            document.getElementById('setting-valley-tier3').value = priceData.electricity.valley[2];
+            
+            document.getElementById('setting-water-tier1').value = priceData.water[0];
+            document.getElementById('setting-water-tier2').value = priceData.water[1];
+            document.getElementById('setting-water-tier3').value = priceData.water[2];
+            
+            document.getElementById('setting-gas-tier1').value = priceData.gas[0];
+            document.getElementById('setting-gas-tier2').value = priceData.gas[1];
+            document.getElementById('setting-gas-tier3').value = priceData.gas[2];
+        }
+
+        /**
+         * 保存单价设置
+         */
+        function savePrices() {
+            // 获取表单值
+            const newPriceData = {
+                electricity: {
+                    peak: [
+                        parseFloat(document.getElementById('setting-peak-tier1').value) || 0,
+                        parseFloat(document.getElementById('setting-peak-tier2').value) || 0,
+                        parseFloat(document.getElementById('setting-peak-tier3').value) || 0
+                    ],
+                    valley: [
+                        parseFloat(document.getElementById('setting-valley-tier1').value) || 0,
+                        parseFloat(document.getElementById('setting-valley-tier2').value) || 0,
+                        parseFloat(document.getElementById('setting-valley-tier3').value) || 0
+                    ]
+                },
+                water: [
+                    parseFloat(document.getElementById('setting-water-tier1').value) || 0,
+                    parseFloat(document.getElementById('setting-water-tier2').value) || 0,
+                    parseFloat(document.getElementById('setting-water-tier3').value) || 0
+                ],
+                gas: [
+                    parseFloat(document.getElementById('setting-gas-tier1').value) || 0,
+                    parseFloat(document.getElementById('setting-gas-tier2').value) || 0,
+                    parseFloat(document.getElementById('setting-gas-tier3').value) || 0
+                ]
+            };
+            
+            // 验证所有价格必须大于等于0
+            let isValid = true;
+            
+            // 检查电费价格
+            Object.values(newPriceData.electricity).forEach(tierPrices => {
+                tierPrices.forEach(price => {
+                    if (price < 0) isValid = false;
+                });
+            });
+            
+            // 检查水费和燃气费价格
+            [newPriceData.water, newPriceData.gas].forEach(prices => {
+                prices.forEach(price => {
+                    if (price < 0) isValid = false;
+                });
+            });
+            
+            if (!isValid) {
+                showToast('价格不能为负数', 'error');
+                return;
+            }
+            
+            // 保存新价格
+            priceData = newPriceData;
+            localStorage.setItem('utilityPriceSettings', JSON.stringify(priceData));
+            
+            // 显示保存成功消息
+            const messageEl = document.getElementById('save-message');
+            if (messageEl) {
+                messageEl.textContent = '价格设置已保存';
+                messageEl.classList.remove('hidden', 'text-red-500');
+                messageEl.classList.add('text-green-500');
+                
+                setTimeout(() => {
+                    messageEl.classList.add('hidden');
+                }, 2000);
+            }
+        }
+
+        /**
+         * 恢复默认单价设置
+         */
+        function resetToDefaultPrices() {
+            if (confirm('确定要恢复默认价格设置吗？')) {
+                priceData = JSON.parse(JSON.stringify(defaultPriceData));
+                
+                // 更新表单值
+                document.getElementById('setting-peak-tier1').value = priceData.electricity.peak[0];
+                document.getElementById('setting-peak-tier2').value = priceData.electricity.peak[1];
+                document.getElementById('setting-peak-tier3').value = priceData.electricity.peak[2];
+                
+                document.getElementById('setting-valley-tier1').value = priceData.electricity.valley[0];
+                document.getElementById('setting-valley-tier2').value = priceData.electricity.valley[1];
+                document.getElementById('setting-valley-tier3').value = priceData.electricity.valley[2];
+                
+                document.getElementById('setting-water-tier1').value = priceData.water[0];
+                document.getElementById('setting-water-tier2').value = priceData.water[1];
+                document.getElementById('setting-water-tier3').value = priceData.water[2];
+                
+                document.getElementById('setting-gas-tier1').value = priceData.gas[0];
+                document.getElementById('setting-gas-tier2').value = priceData.gas[1];
+                document.getElementById('setting-gas-tier3').value = priceData.gas[2];
+                
+                // 保存更改
+                localStorage.setItem('utilityPriceSettings', JSON.stringify(priceData));
+                
+                // 显示恢复成功消息
+                const messageEl = document.getElementById('save-message');
+                if (messageEl) {
+                    messageEl.textContent = '已恢复默认价格设置';
+                    messageEl.classList.remove('hidden', 'text-red-500');
+                    messageEl.classList.add('text-green-500');
+                    
+                    setTimeout(() => {
+                        messageEl.classList.add('hidden');
+                    }, 2000);
+                }
+            }
+        }
+
+        /**
+         * 初始化经纪人信息
+         */
+        function initAgentInfo() {
+            const agentInfo = JSON.parse(localStorage.getItem('agentInfo') || '{}');
+            
+            document.getElementById('agent-name').value = agentInfo.name || '';
+            document.getElementById('agent-phone').value = agentInfo.phone || '';
+            // 如果没有保存的广告词，则使用默认值
+            document.getElementById('agent-slogan').value = agentInfo.slogan || '后续如有续租、买卖二手房、新房需求，随时与我联系，我将竭诚为您服务！';
+        }
+
+        /**
+         * 保存经纪人信息
+         */
+        function saveAgentInfo() {
+            const agentInfo = {
+                name: document.getElementById('agent-name').value.trim(),
+                phone: document.getElementById('agent-phone').value.trim(),
+                slogan: document.getElementById('agent-slogan').value.trim()
+            };
+            
+            localStorage.setItem('agentInfo', JSON.stringify(agentInfo));
+            
+            // 显示保存成功消息
+            const messageEl = document.getElementById('agent-info-message');
+            if (messageEl) {
+                messageEl.textContent = '经纪人信息已保存';
+                messageEl.classList.remove('hidden', 'text-red-500');
+                messageEl.classList.add('text-green-500');
+                
+                setTimeout(() => {
+                    messageEl.classList.add('hidden');
+                }, 2000);
+            }
+        }
+    </script>
+</body></html>
+    
